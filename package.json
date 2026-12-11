@@ -22,7 +22,7 @@
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LambdatestIncPrivate/hyperexecute-cli-runner.git"
+    "url": "git+https://github.com/LambdaTest/hyperexecute-cli-runner.git"
   },
   "publishConfig": {
     "access": "public"
