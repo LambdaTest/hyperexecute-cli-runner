@@ -40,7 +40,7 @@ const HELP = `hyperexecute-cli-runner v${VERSION}
 Fetch a HyperExecute sample, download the HyperExecute CLI for your OS, and run it.
 
 Usage:
-  npx @lambdatest/hyperexecute-cli-runner [options]
+  npx @testmuai/hyperexecute-cli-runner [options]
 
 Options:
   --user <user>          LambdaTest username   (or env LT_USERNAME)
@@ -57,10 +57,10 @@ Options:
   -v, --version          Show version
 
 Examples:
-  LT_USERNAME=you LT_ACCESS_KEY=xxxx npx @lambdatest/hyperexecute-cli-runner
-  npx @lambdatest/hyperexecute-cli-runner --user you --key xxxx --config hyperexecute.yaml
-  npx @lambdatest/hyperexecute-cli-runner --no-sample        # inside an existing project
-  npx @lambdatest/hyperexecute-cli-runner --download-only --os linux --refresh
+  LT_USERNAME=you LT_ACCESS_KEY=xxxx npx @testmuai/hyperexecute-cli-runner
+  npx @testmuai/hyperexecute-cli-runner --user you --key xxxx --config hyperexecute.yaml
+  npx @testmuai/hyperexecute-cli-runner --no-sample        # inside an existing project
+  npx @testmuai/hyperexecute-cli-runner --download-only --os linux --refresh
 `;
 
 function parseArgs(argv) {

@@ -12,10 +12,10 @@ One command to do the whole HyperExecute onboarding flow:
 # with env credentials (recommended)
 export LT_USERNAME="your-username"
 export LT_ACCESS_KEY="your-access-key"
-npx @lambdatest/hyperexecute-cli-runner
+npx @testmuai/hyperexecute-cli-runner
 
 # or pass them as flags
-npx @lambdatest/hyperexecute-cli-runner --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --config hyperexecute.yaml
+npx @testmuai/hyperexecute-cli-runner --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --config hyperexecute.yaml
 ```
 
 That expands to the standard CLI call the HyperExecute docs show:
@@ -42,13 +42,13 @@ That expands to the standard CLI call the HyperExecute docs show:
 
 ```sh
 # Already inside a HyperExecute project (has hyperexecute.yaml):
-npx @lambdatest/hyperexecute-cli-runner --no-sample
+npx @testmuai/hyperexecute-cli-runner --no-sample
 
 # Use a different sample / your own repo:
-npx @lambdatest/hyperexecute-cli-runner --sample https://github.com/LambdaTest/junit-selenium-hyperexecute-sample.git
+npx @testmuai/hyperexecute-cli-runner --sample https://github.com/LambdaTest/junit-selenium-hyperexecute-sample.git
 
 # Just grab the CLI binary for Linux:
-npx @lambdatest/hyperexecute-cli-runner --download-only --os linux
+npx @testmuai/hyperexecute-cli-runner --download-only --os linux
 ```
 
 ## Credentials & security
@@ -71,4 +71,4 @@ npx @lambdatest/hyperexecute-cli-runner --download-only --os linux
 
 ## Publishing (maintainers)
 
-For `npx @lambdatest/hyperexecute-cli-runner` to resolve for end users, publish this package to the npm registry (`npm publish`). The source lives in a private repo; decide the npm visibility/scope and `license` field at publish time.
+For `npx @testmuai/hyperexecute-cli-runner` to resolve for end users, publish this package to the npm registry (`npm publish`). The source lives in a private repo; decide the npm visibility/scope and `license` field at publish time.
