@@ -1,0 +1,10 @@
+node_modules/
+*.log
+.DS_Store
+.env
+.env.*
+# anything the runner clones/downloads during local testing
+hyperexecute-release-scheduler/
+hyperexecute
+hyperexecute.exe
+dlerr.txt
