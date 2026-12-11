@@ -19,7 +19,7 @@
     "testing",
     "onboarding"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LambdaTest/hyperexecute-cli-runner.git"
