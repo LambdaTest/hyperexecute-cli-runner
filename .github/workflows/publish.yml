@@ -1,8 +1,8 @@
 name: Publish to npm
 
 # Publishes the version in package.json to the npm registry when a GitHub Release
-# is published. Use the manual trigger (with Dry run) to validate the package
-# without publishing. Requires an npm automation token in the NPM_TOKEN secret.
+# is published. Use the manual trigger (dry_run=true, the default) to validate the
+# package without publishing. Requires an npm automation token in NPM_TOKEN.
 on:
   release:
     types: [published]
@@ -17,6 +17,11 @@ permissions:
   contents: read
   id-token: write   # npm provenance (public package, public repo)
 
+# Never let two publishes race.
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -30,8 +35,10 @@ jobs:
 
       - name: Sanity check
         run: |
+          set -eu
           node --check bin/cli.js
           node bin/cli.js --version
+          node bin/cli.js --help | grep -q "Usage:"
 
       - name: Show package contents
         run: npm pack --dry-run
@@ -39,20 +46,40 @@ jobs:
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           set -eu
           NAME=$(node -p "require('./package.json').name")
           VER=$(node -p "require('./package.json').version")
           echo "Package: $NAME@$VER"
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+          # Manual dry run — validate the publish only, no token needed.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$DRY_RUN" = "true" ]; then
             echo "Dry run — validating publish, not publishing."
             npm publish --access public --dry-run
             exit 0
           fi
 
+          # --- real publish from here on ---
           if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
             echo "::error::NPM_TOKEN secret is not set. Add an npm automation token as the NPM_TOKEN repo secret."
+            exit 1
+          fi
+
+          # On a Release, the tag must match package.json version (v-prefix optional),
+          # so you can't ship a new tag without bumping the version.
+          if [ "$EVENT" = "release" ] && [ "$RELEASE_TAG" != "$VER" ] && [ "$RELEASE_TAG" != "v$VER" ]; then
+            echo "::error::Release tag '$RELEASE_TAG' != package.json version '$VER'. Bump the version before releasing."
+            exit 1
+          fi
+
+          # A manual real publish is only allowed from the default branch.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Manual publish is only allowed from main (got '$REF')."
             exit 1
           fi
 
@@ -62,5 +89,10 @@ jobs:
             exit 0
           fi
 
-          npm publish --access public --provenance
-          echo "::notice::Published $NAME@$VER"
+          # Prereleases go to the 'next' dist-tag, not 'latest'.
+          DIST_TAG=latest
+          if [ "$IS_PRERELEASE" = "true" ]; then DIST_TAG=next; fi
+          echo "Publishing $NAME@$VER with dist-tag '$DIST_TAG'"
+
+          npm publish --access public --provenance --tag "$DIST_TAG"
+          echo "::notice::Published $NAME@$VER ($DIST_TAG)"

@@ -16,6 +16,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const https = require('https');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const VERSION = require('../package.json').version;
@@ -39,7 +40,7 @@ const HELP = `hyperexecute-cli-runner v${VERSION}
 Fetch a HyperExecute sample, download the HyperExecute CLI for your OS, and run it.
 
 Usage:
-  npx hyperexecute-cli-runner [options]
+  npx @lambdatest/hyperexecute-cli-runner [options]
 
 Options:
   --user <user>          LambdaTest username   (or env LT_USERNAME)
@@ -50,18 +51,20 @@ Options:
   --os <linux|mac|win>   Override OS detection
   --no-sample            Do not clone; run in the current directory
   --download-only        Download the CLI and print its path, do not run
+  --refresh              Re-download the CLI even if a cached copy exists
+  --sha256 <hex>         Verify the downloaded CLI against this SHA-256 checksum
   -h, --help             Show this help
   -v, --version          Show version
 
 Examples:
-  LT_USERNAME=you LT_ACCESS_KEY=xxxx npx hyperexecute-cli-runner
-  npx hyperexecute-cli-runner --user you --key xxxx --config hyperexecute.yaml
-  npx hyperexecute-cli-runner --no-sample          # inside an existing project
-  npx hyperexecute-cli-runner --download-only --os linux
+  LT_USERNAME=you LT_ACCESS_KEY=xxxx npx @lambdatest/hyperexecute-cli-runner
+  npx @lambdatest/hyperexecute-cli-runner --user you --key xxxx --config hyperexecute.yaml
+  npx @lambdatest/hyperexecute-cli-runner --no-sample        # inside an existing project
+  npx @lambdatest/hyperexecute-cli-runner --download-only --os linux --refresh
 `;
 
 function parseArgs(argv) {
-  const o = { config: DEFAULT_CONFIG, sample: DEFAULT_SAMPLE, noSample: false, downloadOnly: false };
+  const o = { config: DEFAULT_CONFIG, sample: DEFAULT_SAMPLE, noSample: false, downloadOnly: false, refresh: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -78,6 +81,8 @@ function parseArgs(argv) {
       case '--os': o.os = next(); break;
       case '--no-sample': o.noSample = true; break;
       case '--download-only': o.downloadOnly = true; break;
+      case '--refresh': o.refresh = true; break;
+      case '--sha256': o.sha256 = next().toLowerCase(); break;
       case '-h': case '--help': o.help = true; break;
       case '-v': case '--version': o.version = true; break;
       default: die('Unknown argument: ' + a);
@@ -135,13 +140,40 @@ function cacheDir(slug) {
   return d;
 }
 
-async function ensureCli(slug) {
+function sha256File(file) {
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(file));
+  return hash.digest('hex');
+}
+
+async function ensureCli(slug, opts) {
+  opts = opts || {};
   const exe = slug === 'windows' ? 'hyperexecute.exe' : 'hyperexecute';
   const dest = path.join(cacheDir(slug), exe);
-  if (fs.existsSync(dest)) return dest;
+  const cached = fs.existsSync(dest);
+
+  // Reuse the cache unless --refresh was passed. Note: the HyperExecute CLI is a
+  // moving target; use --refresh to pick up a newer build.
+  if (cached && !opts.refresh) {
+    if (opts.sha256 && sha256File(dest) !== opts.sha256) {
+      die('Cached CLI SHA-256 does not match --sha256 (' + dest + '). Re-run with --refresh.');
+    }
+    return dest;
+  }
+
   const url = CLI_BASE + '/' + slug + '/' + exe;
-  process.stderr.write('Downloading HyperExecute CLI (' + slug + ')…\n');
+  process.stderr.write('Downloading HyperExecute CLI (' + slug + (opts.refresh && cached ? ', refresh' : '') + ')…\n');
   await download(url, dest);
+
+  if (opts.sha256) {
+    const got = sha256File(dest);
+    if (got !== opts.sha256) {
+      try { fs.unlinkSync(dest); } catch (_) {}
+      die('Downloaded CLI SHA-256 mismatch.\n  expected ' + opts.sha256 + '\n  got      ' + got);
+    }
+    process.stderr.write('Checksum OK (sha256)\n');
+  }
+
   if (slug !== 'windows') { try { fs.chmodSync(dest, 0o700); } catch (_) {} }
   return dest;
 }
@@ -187,7 +219,7 @@ function cloneSample(sample, dir) {
   }
 
   // 2. HyperExecute CLI for this OS.
-  const cli = await ensureCli(slug);
+  const cli = await ensureCli(slug, { refresh: o.refresh, sha256: o.sha256 });
   if (o.downloadOnly) { process.stdout.write(cli + '\n'); return; }
 
   // 3. Run. Credentials are required only to actually run a Job.
@@ -200,7 +232,15 @@ function cloneSample(sample, dir) {
   }
 
   process.stderr.write('Running HyperExecute CLI  user=' + user + '  key=' + mask(key) + '  config=' + path.basename(configPath) + '\n');
-  const r = spawnSync(cli, ['--user', user, '--key', key, '--config', configPath], { stdio: 'inherit', cwd: projectDir });
+  // The HyperExecute CLI takes the key as a flag (same as LambdaTest's official
+  // run script), so it is visible to `ps` for the duration of the Job. We also
+  // pass it in the child's env for CLI versions that prefer that. Prefer running
+  // on a trusted host and rotating keys.
+  const r = spawnSync(cli, ['--user', user, '--key', key, '--config', configPath], {
+    stdio: 'inherit',
+    cwd: projectDir,
+    env: Object.assign({}, process.env, { LT_USERNAME: user, LT_ACCESS_KEY: key }),
+  });
   if (r.error) die(r.error.message, 2);
   process.exit(r.status == null ? 2 : r.status);
 })().catch((e) => die(e && e.message ? e.message : String(e)));

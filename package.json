@@ -1,5 +1,5 @@
 {
-  "name": "hyperexecute-cli-runner",
+  "name": "@lambdatest/hyperexecute-cli-runner",
   "version": "1.0.0",
   "description": "npx helper that fetches a HyperExecute sample project, downloads the HyperExecute CLI for your OS, and runs your tests on HyperExecute.",
   "bin": {
